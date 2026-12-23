@@ -3,8 +3,10 @@ import { passwordProblem } from '@server/password-policy';
 import { ApiError, api } from '../../api/client';
 import { TextField } from '../../components/AuthCard';
 import { PasswordHint } from '../../components/PasswordHint';
+import { signOut } from '../../lib/signOut';
 import { ApiKeysPanel } from './ApiKeysPanel';
 import { SettingRow, SettingsGroup } from './SettingsControls';
+import { UserPasswordPanel } from './UserPasswordPanel';
 
 export function SecuritySection() {
   const [current, setCurrent] = useState('');
@@ -17,20 +19,15 @@ export function SecuritySection() {
       await api.changePassword(current, next);
       setCurrent('');
       setNext('');
-      setMessage({ ok: true, text: 'Password updated' });
+      setMessage({ ok: true, text: 'Password updated. Other browsers using it are signed out.' });
     } catch (err) {
       setMessage({ ok: false, text: err instanceof ApiError ? err.message : 'Failed to update' });
     }
   };
 
-  const logout = async () => {
-    await api.logout();
-    window.location.reload();
-  };
-
   return (
     <>
-      <SettingsGroup title="App password">
+      <SettingsGroup title="Admin password">
         <form
           className="max-w-md space-y-3 p-4"
           onSubmit={(e) => {
@@ -74,11 +71,13 @@ export function SecuritySection() {
         </form>
       </SettingsGroup>
 
+      <UserPasswordPanel />
+
       <ApiKeysPanel />
 
       <SettingsGroup title="Session">
         <SettingRow label="Sign out" description="Signs this browser out. Tracking keeps running.">
-          <button className="btn-secondary" onClick={logout}>
+          <button className="btn-secondary" onClick={() => void signOut()}>
             Sign out
           </button>
         </SettingRow>

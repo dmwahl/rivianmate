@@ -17,7 +17,7 @@ docker compose up -d
 | `APP_SECRET`        | Yes         |                | At least 32 random characters. Encrypts Rivian tokens and signs sessions. Generate with `openssl rand -hex 32`. Must stay the same across updates. |
 | `POSTGRES_PASSWORD` | Recommended | `rivianmate`   | Password for the bundled PostgreSQL database.                                                                                                      |
 | `APP_PORT`          | No          | `4000`         | Host port for the web interface.                                                                                                                   |
-| `APP_PASSWORD`      | No          |                | Sets the RivianMate password on first startup, skipping that setup step. At least 12 characters, and not a common password or pattern.             |
+| `APP_PASSWORD`      | No          |                | Sets the admin password on first startup, skipping that setup step. At least 12 characters, and not a common password or pattern.                  |
 | `DATABASE_URL`      | No          | set by Compose | PostgreSQL connection string. Override it to use your own PostgreSQL server.                                                                       |
 | `LOG_LEVEL`         | No          | `info`         | `error`, `warn`, `info` or `debug`. `debug` adds every HTTP request and routine live-stream renewals.                                              |
 | `LOG_FORMAT`        | No          | `pretty`       | `pretty` for readable `docker logs`, or `json` for one object per line, for log collectors.                                                        |

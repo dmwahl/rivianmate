@@ -83,6 +83,7 @@ const rangeQuerySchema = z.object({
 export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/history',
+    { config: { userAccess: true } },
     async (request): Promise<HistoryPoint[]> => {
       const q = historyQuerySchema.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -143,6 +144,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/charge-spans',
+    { config: { userAccess: true } },
     async (request): Promise<ChargeSpanDto[]> => {
       const q = rangeQuerySchema.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -159,6 +161,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/state-spans',
+    { config: { userAccess: true } },
     async (request): Promise<StateSpanDto[]> => {
       const q = rangeQuerySchema.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -175,6 +178,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/locations',
+    { config: { userAccess: true } },
     async (request): Promise<LocationPointDto[]> => {
       const q = rangeQuerySchema.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -204,6 +208,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/drive-coverage',
+    { config: { userAccess: true } },
     async (request): Promise<DriveCoverageDto> => {
       if (isTeslaMateVehicle(request.params.id)) {
         return ctx.teslamate.driveCoverage(request.params.id);
@@ -220,6 +225,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/drives',
+    { config: { userAccess: true } },
     async (request): Promise<DriveDto[]> => {
       const q = listWindowSchema.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -257,6 +263,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/drivers',
+    { config: { userAccess: true } },
     async (request): Promise<DriverDto[]> => {
       // TeslaMate's drives are read-only, so there is no one to pick.
       if (isTeslaMateVehicle(request.params.id)) return [];
@@ -268,6 +275,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
   // Kept as picked: the vehicle's profile never replaces it.
   app.put<{ Params: { driveId: string } }>(
     '/api/drives/:driveId/driver',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const { driverId } = driveDriverSchema.parse(request.body);
       const driveId = Number(request.params.driveId);
@@ -294,6 +302,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { driveId: string } }>(
     '/api/drives/:driveId',
+    { config: { userAccess: true } },
     async (request, reply): Promise<DriveDetailDto | void> => {
       const detail = await rivianDriveDetail(ctx, Number(request.params.driveId));
       if (!detail) return reply.code(404).send({ error: 'Not found' });
@@ -303,6 +312,7 @@ export async function historyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string; driveId: string } }>(
     '/api/vehicles/:id/drives/:driveId',
+    { config: { userAccess: true } },
     async (request, reply): Promise<DriveDetailDto | void> => {
       const { id } = request.params;
       const driveId = Number(request.params.driveId);

@@ -78,9 +78,14 @@ export interface SchedulesDto {
   departuresUpdatedAt: string | null;
 }
 
+/** What signing in allows: everything, or everything but Settings. */
+export type Role = 'admin' | 'user';
+
 export interface StatusResponse {
   needsSetup: boolean;
   authed: boolean;
+  /** Which password this browser signed in with; null when it isn't signed in. */
+  role: Role | null;
   rivianConnected: boolean;
   rivianAuthState: 'ok' | 'unauthenticated' | null;
   rivianEmail: string | null;
@@ -91,6 +96,11 @@ export interface StatusResponse {
   needsLookupChoice: boolean;
   /** APP_PASSWORD set the password on first boot, so signing in is setup's first step. */
   signInStartsSetup: boolean;
+}
+
+/** The optional second password, which opens everything but Settings. */
+export interface UserPasswordDto {
+  isSet: boolean;
 }
 
 export interface ApiKeyDto {

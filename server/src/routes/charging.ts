@@ -45,6 +45,7 @@ const patchSchema = z.object({
 export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/charging-sessions',
+    { config: { userAccess: true } },
     async (request): Promise<ChargingSessionDto[]> => {
       const q = listWindowSchema.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -76,6 +77,7 @@ export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Pro
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/charging-coverage',
+    { config: { userAccess: true } },
     async (request): Promise<ChargingCoverageDto> => {
       if (isTeslaMateVehicle(request.params.id)) {
         return ctx.teslamate.chargingCoverage(request.params.id);
@@ -92,12 +94,14 @@ export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Pro
 
   app.get<{ Params: { sessionId: string } }>(
     '/api/charging-sessions/:sessionId/curve',
+    { config: { userAccess: true } },
     async (request): Promise<ChargingCurvePointDto[]> =>
       rivianCurve(ctx, Number(request.params.sessionId)),
   );
 
   app.get<{ Params: { id: string; sessionId: string } }>(
     '/api/vehicles/:id/charging-sessions/:sessionId/curve',
+    { config: { userAccess: true } },
     async (request): Promise<ChargingCurvePointDto[]> => {
       const { id } = request.params;
       const sessionId = Number(request.params.sessionId);
@@ -109,6 +113,7 @@ export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Pro
 
   app.patch<{ Params: { sessionId: string } }>(
     '/api/charging-sessions/:sessionId',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const body = patchSchema.parse(request.body);
       const updated = await ctx.db
@@ -127,7 +132,7 @@ export async function chargingRoutes(app: FastifyInstance, ctx: AppContext): Pro
     },
   );
 
-  app.get('/api/wallboxes', async (): Promise<WallboxDto[]> => {
+  app.get('/api/wallboxes', { config: { userAccess: true } }, async (): Promise<WallboxDto[]> => {
     const boxes = await ctx.db.select().from(wallboxes);
     const result: WallboxDto[] = [];
     for (const box of boxes) {

@@ -13,12 +13,15 @@ describe('connecting a Rivian account', () => {
       method: 'POST',
       url: '/api/rivian/connect',
       payload,
-      cookies: { rivianmate_session: crypto.createSession(60_000) },
+      cookies: { rivianmate_session: crypto.createSession('admin', 60_000, 'salt.hash') },
     });
 
   beforeAll(async () => {
-    // Turned away before Rivian is called, so nothing else is needed.
-    const ctx = { config: {}, log: silentLogger, crypto } as unknown as AppContext;
+    // Turned away before Rivian is called, so only the session is looked up.
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [{ value: 'salt.hash' }] }) }),
+    };
+    const ctx = { config: {}, log: silentLogger, crypto, db } as unknown as AppContext;
     app = await buildApp(ctx);
   });
   afterAll(() => app.close());

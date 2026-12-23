@@ -54,7 +54,7 @@ const sections = [
   {
     id: 'security',
     label: 'Security',
-    description: 'App password, API keys and this browser’s session.',
+    description: 'Admin and user passwords, API keys and this browser’s session.',
     icon: <LockIcon />,
   },
   {

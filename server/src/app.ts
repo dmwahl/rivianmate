@@ -10,6 +10,7 @@ import Fastify, {
 } from 'fastify';
 import { existsSync } from 'node:fs';
 import { ZodError } from 'zod';
+import type { Role } from './api-types.js';
 import type { AppContext } from './context.js';
 import { apiKeyRoutes } from './routes/api-keys.js';
 import { authRoutes, authenticate } from './routes/auth.js';
@@ -31,10 +32,14 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     /** Opt this route into read-only Bearer API key authentication. */
     apiKey?: boolean;
+    /** Open this route to the user password; without it, only an admin gets in. */
+    userAccess?: boolean;
   }
   interface FastifyRequest {
     /** Signed in with an API key rather than a browser session. */
     viaApiKey: boolean;
+    /** Which password the browser session came from; null without one. */
+    role: Role | null;
   }
 }
 
@@ -85,6 +90,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
   // Judged by the route that matched, not the raw URL: the router decodes
   // the path, so "/%61pi/..." reaches the same handlers as "/api/...".
   app.decorateRequest('viaApiKey', false);
+  app.decorateRequest('role', null);
   app.addHook('preHandler', async (request, reply) => {
     const route = request.routeOptions.url ?? '';
     if (!route.startsWith('/api/') || PUBLIC_PATHS.has(route)) return;
@@ -97,6 +103,11 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       if (!request.routeOptions.config.apiKey || !READ_METHODS.has(request.method)) {
         return reply.code(403).send({ error: 'This endpoint requires a browser session' });
       }
+      return;
+    }
+    request.role = auth.role;
+    if (auth.role !== 'admin' && !request.routeOptions.config.userAccess) {
+      return reply.code(403).send({ error: 'This needs the admin password' });
     }
   });
 

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.js';
 import type { AppContext } from './context.js';
+import { appSettings } from './db/schema.js';
 import { TokenCrypto } from './crypto.js';
 import { silentLogger } from './logger.js';
 
@@ -16,6 +17,8 @@ function mockApiKeys(keys: Record<string, { id: number }>) {
   };
 }
 
+const ADMIN_HASH = 'salt.hash';
+
 describe('API authentication and authorization', () => {
   const crypto = new TokenCrypto('a'.repeat(32));
   const apiKey = 'rmk_readkey_test_1234567890';
@@ -28,7 +31,10 @@ describe('API authentication and authorization', () => {
       db: {
         select: () => ({
           // Awaited directly for the vehicle list, or narrowed with where() for a render.
-          from: () => Object.assign(Promise.resolve([]), { where: async () => [] }),
+          from: (table: unknown) =>
+            Object.assign(Promise.resolve([]), {
+              where: async () => (table === appSettings ? [{ value: ADMIN_HASH }] : []),
+            }),
         }),
       },
       crypto,
@@ -128,7 +134,7 @@ describe('API authentication and authorization', () => {
   it('still accepts session cookies on internal routes', async () => {
     const cookieSession = await app.inject({
       url: '/api/auth/session',
-      cookies: { rivianmate_session: crypto.createSession(60_000) },
+      cookies: { rivianmate_session: crypto.createSession('admin', 60_000, ADMIN_HASH) },
     });
     expect(cookieSession.statusCode).toBe(200);
     expect(cookieSession.json()).toEqual({ authed: true });
@@ -138,13 +144,13 @@ describe('API authentication and authorization', () => {
     const res = await app.inject({
       url: '/api/vehicles',
       headers: { authorization: 'Bearer rmk_invalid' },
-      cookies: { rivianmate_session: crypto.createSession(60_000) },
+      cookies: { rivianmate_session: crypto.createSession('admin', 60_000, ADMIN_HASH) },
     });
     expect(res.statusCode).toBe(401);
   });
 
   it('ignores other Authorization headers, so a basic-auth proxy keeps the browser signed in', async () => {
-    const session = crypto.createSession(60_000);
+    const session = crypto.createSession('admin', 60_000, ADMIN_HASH);
     for (const authorization of ['Basic dXNlcjpwYXNz', 'Bearer some-proxy-token']) {
       const withCookie = await app.inject({
         url: '/api/vehicles',
@@ -161,7 +167,7 @@ describe('API authentication and authorization', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/api-keys',
-      cookies: { rivianmate_session: crypto.createSession(60_000) },
+      cookies: { rivianmate_session: crypto.createSession('admin', 60_000, ADMIN_HASH) },
       payload: { name: 'Bad key', scope: 'write' },
     });
     expect(res.statusCode).toBe(400);
@@ -210,7 +216,7 @@ describe('API authentication and authorization', () => {
 
     const bySession = await app.inject({
       url: '/api/vehicles',
-      cookies: { rivianmate_session: crypto.createSession(60_000) },
+      cookies: { rivianmate_session: crypto.createSession('admin', 60_000, ADMIN_HASH) },
     });
     expect(bySession.json().map((v: { id: string }) => v.id)).toEqual(['v1', 'tm-1']);
 

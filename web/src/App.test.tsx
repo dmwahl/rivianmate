@@ -19,6 +19,7 @@ function render(path: string, status: Partial<StatusResponse> = {}, orders?: Par
   client.setQueryData(['status'], {
     needsSetup: false,
     authed: true,
+    role: 'admin',
     rivianConnected: false,
     rivianAuthState: null,
     rivianEmail: null,
@@ -130,6 +131,31 @@ describe('App during first-run setup', () => {
     const html = render('/', { teslamateConfigured: false, needsLookupChoice: true });
     expect(html).toContain('Connect your Rivian account');
     expect(html).toContain('Step 2 of 4');
+  });
+});
+
+describe('App with the user password', () => {
+  const user = { role: 'user' } as const;
+
+  it('has Sign out where an admin has Settings', () => {
+    expect(render('/')).toContain('>Settings</a>');
+    const html = render('/', user);
+    expect(html).toContain('Sign out');
+    expect(html).not.toContain('/settings');
+    expect(html).toContain('once someone with the admin password connects an account');
+  });
+
+  it('does not open Settings', () => {
+    expect(render('/settings', user)).not.toContain('General</h1>');
+  });
+
+  it('leaves connecting and setup to an admin', () => {
+    for (const status of [{ teslamateConfigured: false }, { needsLookupChoice: true }]) {
+      const html = render('/', { ...user, ...status });
+      expect(html).toContain('Not connected right now');
+      expect(html).toContain('Sign out');
+      expect(html).not.toContain('type="email"');
+    }
   });
 });
 

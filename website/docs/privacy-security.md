@@ -12,8 +12,11 @@ RivianMate is built to keep your vehicle data under your control.
 - **Local storage.** Vehicle data and history are stored in your own PostgreSQL database.
 - **Encrypted tokens.** Your Rivian password is used to sign in and never stored. The tokens Rivian
   returns are encrypted with AES-256-GCM using your `APP_SECRET`.
-- **App password.** The web interface is protected by a password hashed with scrypt, and sign-in
-  attempts are throttled.
+- **Admin password.** The web interface is protected by a password hashed with scrypt, and sign-in
+  attempts are throttled. Changing it signs out every other browser that used it.
+- **Optional user password.** Under **Settings → Security** you can set a second password to share.
+  It opens every page and vehicle, including their location history, and can edit trips, drivers and
+  charging costs, but it can't open Settings. Changing or removing it signs out everyone using it.
 - **Scoped API keys.** [RivianMate API](./integrations/api.md) keys are strictly read-only, stored
   as SHA-256 hashes, optionally expire, and can be revoked anytime under **Settings → Security**.
 - **Read-only vehicle access.** RivianMate never sends commands to the vehicle.

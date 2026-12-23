@@ -37,7 +37,7 @@ export function SetupPage(props: { onDone: () => void }) {
       onSubmit={submit}
     >
       <TextField
-        label="App password"
+        label="Admin password"
         type="password"
         value={password}
         onChange={setPassword}

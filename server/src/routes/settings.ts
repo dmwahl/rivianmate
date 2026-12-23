@@ -126,7 +126,11 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext): Pro
   const version = loadVersion();
   app.get('/api/version', async (): Promise<VersionResponse> => version);
 
-  app.get('/api/settings/units', async (): Promise<UnitPreferences> => getUnitPreferences(ctx));
+  app.get(
+    '/api/settings/units',
+    { config: { userAccess: true } },
+    async (): Promise<UnitPreferences> => getUnitPreferences(ctx),
+  );
 
   app.get('/api/settings/charging', async (): Promise<ChargingSettings> =>
     getChargingSettings(ctx),
@@ -143,7 +147,11 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return settings;
   });
 
-  app.get('/api/settings/lookups', async (): Promise<LookupSettings> => getLookupSettings(ctx));
+  app.get(
+    '/api/settings/lookups',
+    { config: { userAccess: true } },
+    async (): Promise<LookupSettings> => getLookupSettings(ctx),
+  );
 
   app.put('/api/settings/lookups', async (request): Promise<LookupSettings> => {
     const lookups = lookupsSchema.parse(request.body);

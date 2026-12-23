@@ -9,6 +9,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { promisify } from 'node:util';
+import type { Role } from './api-types.js';
 
 const scryptAsync = promisify(scrypt) as (
   password: string,
@@ -46,28 +47,35 @@ export class TokenCrypto {
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   }
 
-  /** Stateless session cookie: "<expiryEpochMs>.<hmac>". */
-  createSession(ttlMs: number, now = Date.now()): string {
-    const expiry = String(now + ttlMs);
-    return `${expiry}.${this.sign(expiry)}`;
+  /**
+   * Stateless session cookie: "<role>.<expiryEpochMs>.<hmac>". The stored hash
+   * of the password that signed in is part of what's signed, so changing or
+   * removing that password ends every session it started.
+   */
+  createSession(role: Role, ttlMs: number, passwordHash: string, now = Date.now()): string {
+    const claim = `${role}.${now + ttlMs}`;
+    return `${claim}.${this.sign(`${claim}.${passwordHash}`)}`;
   }
 
-  verifySession(cookie: string | undefined, now = Date.now()): boolean {
-    if (!cookie) return false;
-    const dot = cookie.indexOf('.');
+  verifySession(cookie: string, passwordHash: string, now = Date.now()): boolean {
+    const dot = cookie.lastIndexOf('.');
     if (dot < 1) return false;
-    const expiry = cookie.slice(0, dot);
-    const sig = cookie.slice(dot + 1);
-    const expected = this.sign(expiry);
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expected);
+    const claim = cookie.slice(0, dot);
+    const a = Buffer.from(cookie.slice(dot + 1));
+    const b = Buffer.from(this.sign(`${claim}.${passwordHash}`));
     if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-    return Number(expiry) > now;
+    return Number(claim.split('.')[1]) > now;
   }
 
   private sign(value: string): string {
     return createHmac('sha256', this.macKey).update(value).digest('base64url');
   }
+}
+
+/** The role a session cookie claims, which says whose password to verify it against. */
+export function claimedRole(cookie: string): Role | null {
+  const role = cookie.split('.')[0];
+  return role === 'admin' || role === 'user' ? role : null;
 }
 
 // Off the event loop: scrypt takes long enough to stall every other request.

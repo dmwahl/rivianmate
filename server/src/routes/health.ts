@@ -132,6 +132,7 @@ const batteryWindowQuery = z.object({
 export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/battery-window',
+    { config: { userAccess: true } },
     async (request): Promise<BatteryWindowDto> => {
       const { from, to = new Date() } = batteryWindowQuery.parse(request.query);
       const id = request.params.id;
@@ -160,6 +161,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/health/phantom-drain',
+    { config: { userAccess: true } },
     async (request): Promise<PhantomDrainDto> => {
       const { days, tz } = drainQuery.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -173,6 +175,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/ota',
+    { config: { userAccess: true } },
     async (request): Promise<OtaTimelineDto> => {
       const vehicleId = request.params.id;
       if (isTeslaMateVehicle(vehicleId)) return ctx.teslamate.ota(vehicleId);
@@ -219,6 +222,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
   app.get<{ Params: { id: string; version: string } }>(
     '/api/vehicles/:id/ota/notes/:version',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const { id, version } = request.params;
       const pdf = isTeslaMateVehicle(id) ? null : await ctx.monitor.getReleaseNotes(id, version);
@@ -241,6 +245,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/health/tires',
+    { config: { userAccess: true } },
     async (request): Promise<TirePressurePointDto[]> => {
       const { days } = daysQuery.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) {
@@ -277,6 +282,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/health/tire-rotation',
+    { config: { userAccess: true } },
     async (request): Promise<TireRotationDto | null> => {
       if (isTeslaMateVehicle(request.params.id)) return null;
       const [message] = await ctx.db
@@ -301,6 +307,7 @@ export async function healthRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/health/battery',
+    { config: { userAccess: true } },
     async (request): Promise<BatteryHealthDto> => {
       if (isTeslaMateVehicle(request.params.id)) {
         return ctx.teslamate.batteryHealth(request.params.id);

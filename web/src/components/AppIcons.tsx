@@ -90,6 +90,16 @@ export function SettingsIcon() {
   );
 }
 
+/** A door with an arrow leaving it. */
+export function SignOutIcon() {
+  return (
+    <Icon>
+      <path d="M13.5 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20h7" />
+      <path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
+    </Icon>
+  );
+}
+
 /** A key: the vehicle's delivery, from the order to the handover. */
 export function DeliveryIcon() {
   return (

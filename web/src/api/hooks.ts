@@ -87,6 +87,13 @@ export function useLiveState(vehicleId: string | undefined) {
       const session = JSON.parse((event as MessageEvent).data) as LiveSessionData | null;
       queryClient.setQueryData(['liveCharging', vehicleId], session);
     });
+    // Refused outright, unlike a dropped connection, which reconnects by itself:
+    // the session may have ended, which the status will say.
+    source.addEventListener('error', () => {
+      if (source.readyState === EventSource.CLOSED) {
+        void queryClient.invalidateQueries({ queryKey: ['status'] });
+      }
+    });
     return () => source.close();
   }, [vehicleId, queryClient]);
 }
@@ -729,6 +736,20 @@ export function useRemoveTripActivity(vehicleId: string, tripId: number) {
   return useMutation({
     mutationFn: (v: TripActivityRef) => api.removeTripActivity(vehicleId, tripId, v.kind, v.id),
     onSuccess: invalidate,
+  });
+}
+
+export function useUserPassword() {
+  return useQuery({ queryKey: ['userPassword'], queryFn: api.userPassword });
+}
+
+/** Sets or changes the user password, or removes it with null. */
+export function useSaveUserPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (password: string | null) =>
+      password === null ? api.removeUserPassword() : api.setUserPassword(password),
+    onSuccess: (saved) => queryClient.setQueryData(['userPassword'], saved),
   });
 }
 

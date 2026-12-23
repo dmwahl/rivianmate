@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   API_KEY_PREFIX,
   TokenCrypto,
+  claimedRole,
   generateApiKey,
   hashApiKey,
   hashPassword,
@@ -28,17 +29,28 @@ describe('TokenCrypto', () => {
   });
 
   it('verifies valid sessions and rejects expired/tampered ones', () => {
-    const session = crypto.createSession(60_000);
-    expect(crypto.verifySession(session)).toBe(true);
-    expect(crypto.verifySession(undefined)).toBe(false);
-    expect(crypto.verifySession('garbage')).toBe(false);
-    expect(crypto.verifySession(session + 'x')).toBe(false);
+    const session = crypto.createSession('admin', 60_000, 'hash');
+    expect(claimedRole(session)).toBe('admin');
+    expect(crypto.verifySession(session, 'hash')).toBe(true);
+    expect(crypto.verifySession('garbage', 'hash')).toBe(false);
+    expect(crypto.verifySession(session + 'x', 'hash')).toBe(false);
+    expect(crypto.verifySession(crypto.createSession('admin', -1, 'hash'), 'hash')).toBe(false);
 
-    const expired = crypto.createSession(-1);
-    expect(crypto.verifySession(expired)).toBe(false);
+    const sig = session.split('.')[2];
+    expect(crypto.verifySession(`admin.${Date.now() + 9e9}.${sig}`, 'hash')).toBe(false);
+  });
 
-    const [, sig] = session.split('.');
-    expect(crypto.verifySession(`${Date.now() + 9e9}.${sig}`)).toBe(false);
+  it('ends a session when the password behind it changes', () => {
+    const session = crypto.createSession('admin', 60_000, 'hash');
+    expect(crypto.verifySession(session, 'new hash')).toBe(false);
+  });
+
+  it('never lets a session claim another role', () => {
+    const user = crypto.createSession('user', 60_000, 'hash');
+    expect(crypto.verifySession(user, 'hash')).toBe(true);
+    expect(crypto.verifySession(user.replace('user', 'admin'), 'hash')).toBe(false);
+    // The format before roles, which didn't say which password it came from.
+    expect(claimedRole(`${Date.now() + 60_000}.signature`)).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { LogBacklogDto } from '../api-types.js';
 import type { AppContext } from '../context.js';
+import { keepStream } from './stream.js';
 
 export async function logRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   /** SSE: recent lines since startup, then each new line as it's logged. */
@@ -21,11 +22,6 @@ export async function logRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     const backlog: LogBacklogDto = { level: ctx.config.LOG_LEVEL, entries: ctx.logs.recent() };
     send('backlog', backlog);
     const off = ctx.logs.onEntry((entry) => send('log', entry));
-    const keepalive = setInterval(() => reply.raw.write(':ka\n\n'), 25_000);
-
-    request.raw.on('close', () => {
-      off();
-      clearInterval(keepalive);
-    });
+    keepStream(ctx, request, reply, off);
   });
 }

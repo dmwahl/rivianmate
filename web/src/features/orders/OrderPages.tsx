@@ -9,6 +9,8 @@ import { OrderJourney } from './OrderJourney';
 export function AwaitingDeliveryPage(props: {
   vehiclesFailed?: boolean;
   /** Without a Rivian account (TeslaMate alone), there are no orders to ask about. */
+  /** Settings, where connections are fixed, is an admin's. */
+  isAdmin: boolean;
   rivianConnected: boolean;
 }) {
   const { data, isPending, isError } = useOrders(props.rivianConnected);
@@ -19,6 +21,7 @@ export function AwaitingDeliveryPage(props: {
     return (
       <EmptyState
         title="Couldn’t load your vehicles"
+        toSettings={props.isAdmin}
         body="RivianMate couldn’t reach its own server just now. Check your connections, then try again."
       />
     );
@@ -27,7 +30,12 @@ export function AwaitingDeliveryPage(props: {
     return (
       <EmptyState
         title="No vehicle connected yet"
-        body="Connect your Rivian account in Settings, and RivianMate starts logging, or follows your order until it's delivered."
+        toSettings={props.isAdmin}
+        body={
+          props.isAdmin
+            ? "Connect your Rivian account in Settings, and RivianMate starts logging, or follows your order until it's delivered."
+            : 'Vehicles show up here once someone with the admin password connects an account.'
+        }
       />
     );
   }
@@ -52,12 +60,17 @@ export function AwaitingDeliveryPage(props: {
   return (
     <EmptyState
       title="No Rivian here yet"
+      toSettings={props.isAdmin}
       body="RivianMate is connected, but Rivian lists no vehicle or open order on this account. A new order can take a little while to show up; this page fills in on its own when it does."
     />
   );
 }
 
-export function DeliveryPage(props: { vehicleId: string; vehicleName?: string | null }) {
+export function DeliveryPage(props: {
+  isAdmin: boolean;
+  vehicleId: string;
+  vehicleName?: string | null;
+}) {
   const { data, isPending } = useOrders();
   const journey = data?.journeys.find((j) => j.vehicleId === props.vehicleId);
   if (journey) {
@@ -75,6 +88,7 @@ export function DeliveryPage(props: { vehicleId: string; vehicleName?: string | 
   return (
     <EmptyState
       title="No order for this vehicle"
+      toSettings={props.isAdmin}
       body="Rivian has no order for it on this account, as with a vehicle bought from someone else or shared with you."
     />
   );
@@ -93,7 +107,7 @@ function Looking() {
   );
 }
 
-function EmptyState(props: { title: string; body: string }) {
+function EmptyState(props: { title: string; body: string; toSettings: boolean }) {
   return (
     <div className="journey-backdrop -mx-4 overflow-x-clip grid min-h-[70vh] place-items-center px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:-mt-8 lg:px-10 xl:-mx-12 xl:px-12">
       <div className="journey-rise max-w-120 text-center">
@@ -102,9 +116,11 @@ function EmptyState(props: { title: string; body: string }) {
           {props.title}
         </h1>
         <p className="mt-3 leading-relaxed text-pretty text-(--text-secondary)">{props.body}</p>
-        <Link to="/settings" className="btn-secondary mt-7 inline-flex">
-          Check your connections
-        </Link>
+        {props.toSettings && (
+          <Link to="/settings" className="btn-secondary mt-7 inline-flex">
+            Check your connections
+          </Link>
+        )}
       </div>
     </div>
   );

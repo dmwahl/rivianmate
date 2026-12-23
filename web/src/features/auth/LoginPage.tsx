@@ -29,8 +29,8 @@ export function LoginPage(props: { onDone: () => void; setup?: boolean }) {
       title={props.setup ? 'Welcome' : 'Welcome back'}
       subtitle={
         props.setup
-          ? "Enter the app password set with APP_PASSWORD. You'll connect your Rivian account next."
-          : 'Enter your app password to continue.'
+          ? "Enter the admin password set with APP_PASSWORD. You'll connect your Rivian account next."
+          : 'Enter your password to continue.'
       }
       step={props.setup ? { current: 1, total: 4 } : undefined}
       error={error}
@@ -39,7 +39,7 @@ export function LoginPage(props: { onDone: () => void; setup?: boolean }) {
       onSubmit={submit}
     >
       <TextField
-        label="App password"
+        label="Password"
         type="password"
         value={password}
         onChange={setPassword}

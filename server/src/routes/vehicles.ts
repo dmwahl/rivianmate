@@ -25,6 +25,7 @@ import { placeContext } from './charging.js';
 import { drivePlace } from './history.js';
 import { sendRender } from './render-proxy.js';
 import { DEFAULT_UNITS, getUnitPreferences } from './settings.js';
+import { keepStream } from './stream.js';
 
 /** The views a vehicle has a render for. */
 const rendersOf = (images: VehicleImageUrls | null | undefined): VehicleView[] =>
@@ -41,30 +42,34 @@ const summaryQuery = z.object({
 });
 
 export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
-  app.get('/api/vehicles', { config: { apiKey: true } }, async (request): Promise<VehicleDto[]> => {
-    const rows = await ctx.db.select().from(vehicles);
-    const fromMonitor = ctx.monitor.getVehicles();
-    const images = new Map(rows.map((r) => [r.id, r.images]));
-    const rivian = fromMonitor.length > 0 ? fromMonitor : rows;
-    return [
-      ...rivian.map((r) => ({
-        id: r.id,
-        vin: r.vin,
-        name: r.name,
-        make: r.make,
-        model: r.model,
-        modelYear: r.modelYear,
-        renders: rendersOf(images.get(r.id)),
-        source: 'rivian' as const,
-      })),
-      // The API is Rivian-only; the web app also shows TeslaMate vehicles.
-      ...(request.viaApiKey ? [] : ctx.teslamate.getVehicles()),
-    ];
-  });
+  app.get(
+    '/api/vehicles',
+    { config: { apiKey: true, userAccess: true } },
+    async (request): Promise<VehicleDto[]> => {
+      const rows = await ctx.db.select().from(vehicles);
+      const fromMonitor = ctx.monitor.getVehicles();
+      const images = new Map(rows.map((r) => [r.id, r.images]));
+      const rivian = fromMonitor.length > 0 ? fromMonitor : rows;
+      return [
+        ...rivian.map((r) => ({
+          id: r.id,
+          vin: r.vin,
+          name: r.name,
+          make: r.make,
+          model: r.model,
+          modelYear: r.modelYear,
+          renders: rendersOf(images.get(r.id)),
+          source: 'rivian' as const,
+        })),
+        // The API is Rivian-only; the web app also shows TeslaMate vehicles.
+        ...(request.viaApiKey ? [] : ctx.teslamate.getVehicles()),
+      ];
+    },
+  );
 
   app.get<{ Params: { id: string; view: string } }>(
     '/api/vehicles/:id/render/:view',
-    { config: { apiKey: true } },
+    { config: { apiKey: true, userAccess: true } },
     async (request, reply) => {
       const view = VEHICLE_VIEWS.find((v) => v === request.params.view);
       const [row] = await ctx.db
@@ -75,15 +80,19 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
     },
   );
 
-  app.get<{ Params: { id: string } }>('/api/vehicles/:id/state', async (request, reply) => {
-    const state = vehicleState(ctx, request.params.id);
-    if (!state) return reply.code(404).send({ error: 'No state yet' });
-    return state;
-  });
+  app.get<{ Params: { id: string } }>(
+    '/api/vehicles/:id/state',
+    { config: { userAccess: true } },
+    async (request, reply) => {
+      const state = vehicleState(ctx, request.params.id);
+      if (!state) return reply.code(404).send({ error: 'No state yet' });
+      return state;
+    },
+  );
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/summary',
-    { config: { apiKey: true } },
+    { config: { apiKey: true, userAccess: true } },
     async (request, reply): Promise<VehicleSummaryDto | void> => {
       const { units } = summaryQuery.parse(request.query);
       const id = request.params.id;
@@ -103,6 +112,7 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
   // the recorded charger status instead.
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/plugged-in',
+    { config: { userAccess: true } },
     async (request): Promise<PluggedInDto> => {
       if (isTeslaMateVehicle(request.params.id)) return { pluggedInAt: null };
       const at = await pluggedInAt(ctx.db, request.params.id);
@@ -112,6 +122,7 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/schedules',
+    { config: { userAccess: true } },
     async (request): Promise<SchedulesDto> =>
       isTeslaMateVehicle(request.params.id)
         ? NO_SCHEDULES
@@ -120,6 +131,7 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/insights',
+    { config: { userAccess: true } },
     async (request): Promise<VehicleInsightsDto> =>
       isTeslaMateVehicle(request.params.id)
         ? ctx.teslamate.insights(request.params.id)
@@ -130,6 +142,7 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
   // each day's last 24-hour window, read from the archive.
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/parked-days',
+    { config: { userAccess: true } },
     async (request): Promise<ParkedDayDto[]> => {
       const { days, tz } = parkedDaysQuery.parse(request.query);
       if (isTeslaMateVehicle(request.params.id)) return [];
@@ -139,40 +152,41 @@ export async function vehicleRoutes(app: FastifyInstance, ctx: AppContext): Prom
   );
 
   /** SSE stream of merged full-state updates + live charging session. */
-  app.get<{ Params: { id: string } }>('/api/vehicles/:id/live', async (request, reply) => {
-    const vehicleId = request.params.id;
-    reply.hijack();
-    reply.raw.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    reply.raw.write(':ok\n\n');
+  app.get<{ Params: { id: string } }>(
+    '/api/vehicles/:id/live',
+    { config: { userAccess: true } },
+    async (request, reply) => {
+      const vehicleId = request.params.id;
+      reply.hijack();
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      reply.raw.write(':ok\n\n');
 
-    const send = (event: string, data: unknown) => {
-      reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    };
+      const send = (event: string, data: unknown) => {
+        reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
 
-    const initial = vehicleState(ctx, vehicleId);
-    if (initial) send('state', initial);
-    // Always sent, so clients can tell "not charging" from "not loaded yet".
-    send('charging', ctx.bus.latestChargingSession(vehicleId));
+      const initial = vehicleState(ctx, vehicleId);
+      if (initial) send('state', initial);
+      // Always sent, so clients can tell "not charging" from "not loaded yet".
+      send('charging', ctx.bus.latestChargingSession(vehicleId));
 
-    const offState = ctx.bus.onState((id, state) => {
-      if (id === vehicleId) send('state', state);
-    });
-    const offCharging = ctx.bus.onChargingSession((id, session) => {
-      if (id === vehicleId) send('charging', session);
-    });
-    const keepalive = setInterval(() => reply.raw.write(':ka\n\n'), 25_000);
-
-    request.raw.on('close', () => {
-      offState();
-      offCharging();
-      clearInterval(keepalive);
-    });
-  });
+      const offState = ctx.bus.onState((id, state) => {
+        if (id === vehicleId) send('state', state);
+      });
+      const offCharging = ctx.bus.onChargingSession((id, session) => {
+        if (id === vehicleId) send('charging', session);
+      });
+      keepStream(ctx, request, reply, () => {
+        offState();
+        offCharging();
+      });
+    },
+  );
 }
 
 /** Latest merged state, from TeslaMate or the Rivian monitor. */

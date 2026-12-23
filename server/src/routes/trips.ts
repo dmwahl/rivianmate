@@ -124,6 +124,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/trips',
+    { config: { userAccess: true } },
     async (request): Promise<TripSummaryDto[]> => {
       const vehicleId = request.params.id;
       await collect(vehicleId);
@@ -153,31 +154,36 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
     },
   );
 
-  app.post<{ Params: { id: string } }>('/api/vehicles/:id/trips', async (request, reply) => {
-    const body = createSchema.parse(request.body);
-    const vehicleId = request.params.id;
-    if (!(await vehicleExists(ctx, vehicleId))) {
-      return reply.code(404).send({ error: 'Not found' });
-    }
-    const clash = await overlapping(ctx, vehicleId, null, body);
-    if (clash) return reply.code(409).send({ error: overlapError(clash) });
-    const [row] = await ctx.db
-      .insert(trips)
-      .values({
-        vehicleId,
-        name: body.name,
-        notes: body.notes || null,
-        startDate: body.startDate ?? null,
-        endDate: body.endDate ?? null,
-        timeZone: body.timeZone ?? null,
-      })
-      .returning();
-    changed(vehicleId);
-    return reply.code(201).send(toTripDto(row!));
-  });
+  app.post<{ Params: { id: string } }>(
+    '/api/vehicles/:id/trips',
+    { config: { userAccess: true } },
+    async (request, reply) => {
+      const body = createSchema.parse(request.body);
+      const vehicleId = request.params.id;
+      if (!(await vehicleExists(ctx, vehicleId))) {
+        return reply.code(404).send({ error: 'Not found' });
+      }
+      const clash = await overlapping(ctx, vehicleId, null, body);
+      if (clash) return reply.code(409).send({ error: overlapError(clash) });
+      const [row] = await ctx.db
+        .insert(trips)
+        .values({
+          vehicleId,
+          name: body.name,
+          notes: body.notes || null,
+          startDate: body.startDate ?? null,
+          endDate: body.endDate ?? null,
+          timeZone: body.timeZone ?? null,
+        })
+        .returning();
+      changed(vehicleId);
+      return reply.code(201).send(toTripDto(row!));
+    },
+  );
 
   app.get<{ Params: { id: string; tripId: string } }>(
     '/api/vehicles/:id/trips/:tripId',
+    { config: { userAccess: true } },
     async (request, reply): Promise<TripDetailDto | void> => {
       const row = await findTrip(ctx, request.params.id, request.params.tripId);
       if (!row) return reply.code(404).send({ error: 'Not found' });
@@ -199,6 +205,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.patch<{ Params: { id: string; tripId: string } }>(
     '/api/vehicles/:id/trips/:tripId',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const body = patchSchema.parse(request.body);
       const row = await findTrip(ctx, request.params.id, request.params.tripId);
@@ -226,6 +233,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.delete<{ Params: { id: string; tripId: string } }>(
     '/api/vehicles/:id/trips/:tripId',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const row = await findTrip(ctx, request.params.id, request.params.tripId);
       if (!row) return reply.code(404).send({ error: 'Not found' });
@@ -238,6 +246,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.post<{ Params: { id: string; tripId: string } }>(
     '/api/vehicles/:id/trips/:tripId/activities',
+    { config: { userAccess: true } },
     async (request, reply) => {
       changed(request.params.id);
       return addActivities(ctx, request.params, request.body, reply);
@@ -246,6 +255,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.delete<{ Params: { id: string; tripId: string; kind: string; activityId: string } }>(
     '/api/vehicles/:id/trips/:tripId/activities/:kind/:activityId',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const params = removeParams.parse(request.params);
       const row = await findTrip(ctx, request.params.id, request.params.tripId);
@@ -274,6 +284,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.get<{ Params: { id: string; tripId: string } }>(
     '/api/vehicles/:id/trips/:tripId/route',
+    { config: { userAccess: true } },
     async (request, reply): Promise<TripRouteDto[] | void> => {
       const row = await findTrip(ctx, request.params.id, request.params.tripId);
       if (!row) return reply.code(404).send({ error: 'Not found' });
@@ -292,6 +303,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/trip-assignments',
+    { config: { userAccess: true } },
     async (request): Promise<TripAssignmentDto[]> => {
       await collect(request.params.id);
       return assignments(ctx, request.params.id);
@@ -300,6 +312,7 @@ export async function tripRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.get<{ Params: { id: string } }>(
     '/api/vehicles/:id/trip-candidates',
+    { config: { userAccess: true } },
     async (request): Promise<TripCandidatesDto> => {
       const { from, to, tripId } = candidatesSchema.parse(request.query);
       const vehicleId = request.params.id;

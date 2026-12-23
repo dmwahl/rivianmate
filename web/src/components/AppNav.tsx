@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import type { VehicleDto } from '@server/api-types';
 import { useVehicleState } from '../api/hooks';
 import { type FreshnessLevel, freshness } from '../lib/freshness';
+import { signOut } from '../lib/signOut';
 import {
   ChargingIcon,
   DrivesIcon,
@@ -10,6 +11,7 @@ import {
   HistoryIcon,
   OverviewIcon,
   SettingsIcon,
+  SignOutIcon,
   TripsIcon,
 } from './AppIcons';
 import { Dot } from './Dot';
@@ -38,6 +40,8 @@ interface NavProps {
   vehicles: VehicleDto[] | undefined;
   vehicleId: string | undefined;
   onSelectVehicle: (id: string) => void;
+  /** Settings is an admin's; anyone else gets its Sign out here instead. */
+  isAdmin: boolean;
   /** The sections; NAV unless there's no vehicle yet. */
   items?: NavItem[];
   /** With no vehicle yet: the one on its way, in the vehicle's place. */
@@ -71,12 +75,34 @@ export function Sidebar(props: NavProps) {
           ))}
         </ul>
         <div className="mt-auto border-t border-(--hairline) pt-3">
-          <SideLink {...SETTINGS} />
+          {props.isAdmin ? (
+            <SideLink {...SETTINGS} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className={`w-full cursor-pointer ${SIDE_ITEM} ${SIDE_ITEM_IDLE}`}
+            >
+              <span className={SIDE_ICON_IDLE}>
+                <SignOutIcon />
+              </span>
+              Sign out
+            </button>
+          )}
         </div>
       </nav>
     </aside>
   );
 }
+
+// Focused, it lights like the current page with a hairline ring, not an
+// outline crowding its neighbours.
+const SIDE_ITEM =
+  'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors outline-none focus-visible:bg-(--surface-2) focus-visible:text-(--text-primary) focus-visible:ring-1 focus-visible:ring-[color-mix(in_srgb,var(--accent)_40%,transparent)] focus-visible:ring-inset';
+const SIDE_ITEM_IDLE =
+  'text-(--text-secondary) hover:bg-[color-mix(in_srgb,var(--surface-2)_55%,transparent)] hover:text-(--text-primary)';
+const SIDE_ICON_IDLE =
+  'text-(--text-muted) group-hover:text-(--text-secondary) group-focus-visible:text-(--text-secondary)';
 
 function SideLink(props: { to: string; label: string; icon: ReactNode }) {
   return (
@@ -84,13 +110,7 @@ function SideLink(props: { to: string; label: string; icon: ReactNode }) {
       to={props.to}
       end={props.to === '/'}
       className={({ isActive }) =>
-        // Focused, it lights like the current page with a hairline ring, not an
-        // outline crowding its neighbours.
-        `group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors outline-none focus-visible:bg-(--surface-2) focus-visible:text-(--text-primary) focus-visible:ring-1 focus-visible:ring-[color-mix(in_srgb,var(--accent)_40%,transparent)] focus-visible:ring-inset ${
-          isActive
-            ? 'bg-(--surface-2) text-(--text-primary)'
-            : 'text-(--text-secondary) hover:bg-[color-mix(in_srgb,var(--surface-2)_55%,transparent)] hover:text-(--text-primary)'
-        }`
+        `${SIDE_ITEM} ${isActive ? 'bg-(--surface-2) text-(--text-primary)' : SIDE_ITEM_IDLE}`
       }
     >
       {({ isActive }) => (
@@ -99,15 +119,7 @@ function SideLink(props: { to: string; label: string; icon: ReactNode }) {
             aria-hidden
             className={`absolute top-2 bottom-2 -left-4 w-0.5 rounded-r-full bg-(--accent) transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`}
           />
-          <span
-            className={
-              isActive
-                ? 'text-(--accent)'
-                : 'text-(--text-muted) group-hover:text-(--text-secondary) group-focus-visible:text-(--text-secondary)'
-            }
-          >
-            {props.icon}
-          </span>
+          <span className={isActive ? 'text-(--accent)' : SIDE_ICON_IDLE}>{props.icon}</span>
           {props.label}
         </>
       )}
@@ -200,6 +212,10 @@ function VehicleBlock(props: NavProps) {
   );
 }
 
+/** A line of the phone menu. */
+const SHEET_ITEM =
+  'flex items-center gap-3 py-3.5 text-[1rem] font-medium tracking-tight [-webkit-tap-highlight-color:transparent] active:opacity-60';
+
 /**
  * Below `lg`: brand and a menu button. The menu is a sheet that drops from
  * the top behind the bar, so the bar itself never moves. The sheet sits
@@ -238,7 +254,8 @@ export function MobileBar(props: NavProps) {
   }, [open]);
 
   const multiple = props.vehicles != null && props.vehicles.length > 1;
-  const items = [...(props.items ?? NAV), SETTINGS];
+  const pages = props.items ?? NAV;
+  const items = props.isAdmin ? [...pages, SETTINGS] : pages;
 
   return (
     <header className="px-4 py-4 sm:px-6 lg:hidden">
@@ -312,7 +329,7 @@ export function MobileBar(props: NavProps) {
                       // Other pages close the menu by navigating; this one has to.
                       onClick={() => item.to === pathname && close()}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 ${i < items.length - 1 ? 'border-b border-(--hairline)' : ''} py-3.5 text-[1rem] font-medium tracking-tight [-webkit-tap-highlight-color:transparent] active:opacity-60 ${
+                        `${SHEET_ITEM} ${i < items.length - 1 || !props.isAdmin ? 'border-b border-(--hairline)' : ''} ${
                           isActive ? 'text-(--accent)' : 'text-(--text-primary)'
                         }`
                       }
@@ -322,6 +339,23 @@ export function MobileBar(props: NavProps) {
                     </NavLink>
                   </li>
                 ))}
+                {!props.isAdmin && (
+                  <li
+                    className="rm-item-in"
+                    style={{ animationDelay: `${40 + items.length * 25}ms` }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void signOut()}
+                      className={`w-full text-(--text-primary) ${SHEET_ITEM}`}
+                    >
+                      <span className="opacity-80">
+                        <SignOutIcon />
+                      </span>
+                      Sign out
+                    </button>
+                  </li>
+                )}
               </ul>
             </nav>
           </div>

@@ -62,6 +62,7 @@ import type {
   TripInput,
   TripRouteDto,
   TripSummaryDto,
+  UserPasswordDto,
 } from '@server/api-types';
 
 export type {
@@ -177,6 +178,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  userPassword: () => request<UserPasswordDto>('/api/auth/user-password'),
+  setUserPassword: (password: string) =>
+    request<UserPasswordDto>('/api/auth/user-password', {
+      method: 'PUT',
+      body: JSON.stringify({ password }),
+    }),
+  removeUserPassword: () =>
+    request<UserPasswordDto>('/api/auth/user-password', { method: 'DELETE' }),
   apiKeys: () => request<ApiKeyDto[]>('/api/api-keys'),
   createApiKey: (input: CreateApiKeyInput) =>
     request<CreatedApiKeyDto>('/api/api-keys', {

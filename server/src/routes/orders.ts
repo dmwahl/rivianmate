@@ -8,7 +8,7 @@ import { ORDER_REFRESH_MS, type OrderJourney } from '../services/order-tracker.j
 import { sendRender } from './render-proxy.js';
 
 export async function orderRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
-  app.get('/api/orders', async (): Promise<OrdersDto> => {
+  app.get('/api/orders', { config: { userAccess: true } }, async (): Promise<OrdersDto> => {
     const journeys = ctx.monitor.getJourneys();
     const images = await vehicleImages(ctx, journeys);
     return {
@@ -20,6 +20,7 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext): Promis
 
   app.get<{ Params: { orderId: string; view: string } }>(
     '/api/orders/:orderId/render/:view',
+    { config: { userAccess: true } },
     async (request, reply) => {
       const view = VEHICLE_VIEWS.find((v) => v === request.params.view);
       const journey = ctx.monitor

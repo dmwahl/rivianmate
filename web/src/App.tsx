@@ -9,6 +9,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DrivesPage } from './features/drives/DrivesPage';
 import { HealthPage } from './features/health/HealthPage';
 import { HistoryPage } from './features/history/HistoryPage';
+import { NotReadyPage } from './features/auth/NotReadyPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RivianConnectPage } from './features/auth/RivianConnectPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -38,8 +39,12 @@ export default function App() {
   if (!status.authed) {
     return <LoginPage setup={status.signInStartsSetup} onDone={() => refetch()} />;
   }
+  const connected = status.rivianConnected || status.teslamateConfigured;
+  if (status.role !== 'admin' && (!connected || status.needsLookupChoice)) {
+    return <NotReadyPage onRetry={() => refetch()} />;
+  }
   // TeslaMate alone is enough to show something; Rivian can be connected later.
-  if (!status.rivianConnected && !status.teslamateConfigured) {
+  if (!connected) {
     return (
       <RivianConnectPage
         mockMode={status.mockMode}
@@ -79,6 +84,8 @@ function Shell() {
   const { data: status } = useStatus();
   const { data: orders } = useOrders(status?.rivianConnected ?? false);
 
+  const isAdmin = status?.role === 'admin';
+
   // Before delivery the account lists no vehicle: home is the order on its way.
   const waiting = orders?.journeys.find((j) => !j.delivered);
   const hasJourney = orders?.journeys.some((j) => j.delivered && j.vehicleId === vehicleId);
@@ -86,6 +93,7 @@ function Shell() {
     vehicles,
     vehicleId,
     onSelectVehicle: setSelectedId,
+    isAdmin,
     items: vehicleId ? NAV : [DELIVERY_NAV],
     pending: !vehicleId && waiting ? { name: modelName(waiting), detail: 'On its way' } : undefined,
   };
@@ -99,7 +107,7 @@ function Shell() {
           {vehiclesPending || unitsPending ? null : (
             <Routes>
               {/* Settings needs no vehicle, so a broken connection can always be fixed. */}
-              <Route path="/settings" element={<SettingsPage />} />
+              {isAdmin && <Route path="/settings" element={<SettingsPage />} />}
               {vehicleId ? (
                 <>
                   <Route
@@ -118,7 +126,13 @@ function Shell() {
                   <Route path="/trips/:tripId" element={<TripPage vehicleId={vehicleId} />} />
                   <Route
                     path="/vehicle"
-                    element={<DeliveryPage vehicleId={vehicleId} vehicleName={vehicle?.name} />}
+                    element={
+                      <DeliveryPage
+                        isAdmin={isAdmin}
+                        vehicleId={vehicleId}
+                        vehicleName={vehicle?.name}
+                      />
+                    }
                   />
                   <Route path="/charging" element={<ChargingPage vehicleId={vehicleId} />} />
                   <Route
@@ -138,6 +152,7 @@ function Shell() {
                     path="/"
                     element={
                       <AwaitingDeliveryPage
+                        isAdmin={isAdmin}
                         vehiclesFailed={!vehicles}
                         rivianConnected={status?.rivianConnected ?? false}
                       />
