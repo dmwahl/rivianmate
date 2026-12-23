@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { passwordProblem } from '@server/password-policy';
 import { ApiError, api } from '../../api/client';
 import { TextField } from '../../components/AuthCard';
 import { PasswordHint } from '../../components/PasswordHint';
 import { signOut } from '../../lib/signOut';
 import { ApiKeysPanel } from './ApiKeysPanel';
+import { clearNotice, readNotice, reloadWithNotice } from './reloadNotice';
 import { SettingRow, SettingsGroup } from './SettingsControls';
 import { UserPasswordPanel } from './UserPasswordPanel';
 
 export function SecuritySection() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState(() => readNotice('admin'));
+  useEffect(() => clearNotice('admin'), []);
 
   const changePassword = async () => {
     setMessage(null);
     try {
       await api.changePassword(current, next);
-      setCurrent('');
-      setNext('');
-      setMessage({ ok: true, text: 'Password updated. Other browsers using it are signed out.' });
+      reloadWithNotice('admin', 'Password updated. Other browsers using it are signed out.');
     } catch (err) {
       setMessage({ ok: false, text: err instanceof ApiError ? err.message : 'Failed to update' });
     }

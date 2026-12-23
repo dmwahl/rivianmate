@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { passwordProblem } from '@server/password-policy';
 import { ApiError } from '../../api/client';
 import { useSaveUserPassword, useUserPassword } from '../../api/hooks';
 import { TextField } from '../../components/AuthCard';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PasswordHint } from '../../components/PasswordHint';
+import { clearNotice, readNotice, reloadWithNotice } from './reloadNotice';
 import { SettingsGroup } from './SettingsControls';
 
 /** The optional second password, for sharing the app without its settings. */
@@ -12,17 +13,15 @@ export function UserPasswordPanel() {
   const { data } = useUserPassword();
   const save = useSaveUserPassword();
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState(() => readNotice('user'));
+  useEffect(() => clearNotice('user'), []);
   const [removing, setRemoving] = useState(false);
   const isSet = data?.isSet ?? false;
 
   const submit = (value: string | null, done: string) => {
     setMessage(null);
     save.mutate(value, {
-      onSuccess: () => {
-        setPassword('');
-        setMessage({ ok: true, text: done });
-      },
+      onSuccess: () => reloadWithNotice('user', done),
       onError: (err) =>
         setMessage({ ok: false, text: err instanceof ApiError ? err.message : 'Failed to update' }),
       onSettled: () => setRemoving(false),
@@ -44,6 +43,9 @@ export function UserPasswordPanel() {
               ? 'On. Anyone who signs in with it can use everything except Settings. Changing or removing it signs them out.'
               : 'Optional. Share a second password that can use everything except Settings.'}
           </p>
+          {/* Password managers file this under its own name, or saving it could
+              replace the admin password, which has none. */}
+          <input type="text" autoComplete="username" value="user" readOnly hidden />
           <TextField
             label={isSet ? 'New user password' : 'User password'}
             type="password"

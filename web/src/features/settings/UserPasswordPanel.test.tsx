@@ -20,6 +20,7 @@ describe('UserPasswordPanel', () => {
     // Only the closed dialog's own button.
     expect(html.match(/>Remove</g)).toHaveLength(1);
     expect(html).not.toContain('Change password');
+    expect(html).toMatch(/<input[^>]*autoComplete="username"[^>]*value="user"/i);
   });
 
   it('changes or removes the one that is set', () => {
